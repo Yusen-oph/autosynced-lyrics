@@ -255,8 +255,11 @@ def draft_lyrics(words, to_song_time) -> list[tuple[float, str]]:
     return lines
 
 
+_TAG_LINE = re.compile(r"^\s*\[[A-Za-z]+:.*\]\s*$")   # [tr:…], [ti:…]: not lyric words
+
+
 def count_unsure(text: str) -> int:
-    return len(_UNSURE.findall(text))
+    return sum(len(_UNSURE.findall(line)) for line in text.splitlines() if not _TAG_LINE.match(line))
 
 
 # ---- 3. alignment ----------------------------------------------------------

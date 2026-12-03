@@ -40,6 +40,8 @@ function edParse(text) {
 }
 const edSerialize = () => ed.lines.map(l => (l.t != null ? stamp(l.t) : "") + l.text +
   (l.tr && l.tr.trim() && l.text.trim() ? `\n[tr:${l.tr.trim().replace(/[\r\n\]]/g, " ")}]` : "")).join("\n");
+// Unclear words in the lyric lines only: a translation ending in "?" (saved as [tr:…?]) isn't one.
+const edUnsureCount = () => ed.lines.reduce((n, l) => n + (l.text.match(ED_UNSURE) || []).length, 0);
 const edSong = () => ({ title: $("#edTitle").value.trim(), artist: $("#edArtist").value.trim() });
 const edStatus = text => { const el = $("#edStatus"); el.textContent = text || ""; el.title = text || ""; };
 const isLyric = i => ed.lines[i] && ed.lines[i].text.trim() !== "";
@@ -109,7 +111,7 @@ function edRefresh(...indexes) {
 function edStats() {
   const lyric = ed.lines.filter(l => l.text.trim());
   const synced = lyric.filter(l => l.t != null).length;
-  const unsure = (edSerialize().match(ED_UNSURE) || []).length;
+  const unsure = edUnsureCount();
   $("#edCount").textContent = `${lyric.length} line${lyric.length === 1 ? "" : "s"}`;
   $("#edSynced").textContent = `${synced} / ${lyric.length}`;
   $("#edUnsure").textContent = unsure;
@@ -390,7 +392,7 @@ $("#edSave").onclick = async () => {
   if (ed.raw) ed.lines = edParse($("#edRaw").value);
   const s = edSong(), text = edSerialize();
   if (!s.title || !text.trim()) return toast("Enter a title and some lyrics first");
-  const unsure = (text.match(ED_UNSURE) || []).length;
+  const unsure = edUnsureCount();
   if (unsure && !(await confirmBox("Unclear words left", `${unsure} word(s) are still marked [like this?]. They'll show on the lyrics bar as they are. Save anyway?`, "Save"))) return;
   try {
     const r = await api("editor/save", { ...s, text });
@@ -462,7 +464,7 @@ function edAiDone(res) {
     const guessed = lyric.filter(l => l.guess).length;
     edStatus(`Auto-synced ${lyric.length - guessed}/${lyric.length} lines (${res.reason}). Orange = guessed: play it back, fix, then Save.`);
   } else {
-    const unsure = (edSerialize().match(ED_UNSURE) || []).length;
+    const unsure = edUnsureCount();
     edStatus(`Draft: ${lyric.length} lines, ${unsure} unclear words in red (${res.reason}). Choose a line and Ctrl+R to hear it again; fix, then Save.`);
   }
 }
